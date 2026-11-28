@@ -1,0 +1,113 @@
+# Type module from the two-fer example
+
+TwoFer :: {}.{
+	two_fer : [Name(Str), Anonymous] -> Str
+	two_fer = |name| {
+		match name {
+			Anonymous => "One for you, one for me."
+			Name(n) => "One for ${n}, one for me."
+		}
+	}
+}
+
+==>
+
+Program(TypeDefinition(TypeDefName,RecordType,MethodsBlock(TypeAnnotation(AnnotationName,FunctionType(TagUnionType(TagType(TagName,TypeArgs(TypeName)),TagType(TagName)),TypeName)),Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),Block(MatchExpression(match,VariableName,MatchBody(MatchArm(TagPattern(TagName),String),MatchArm(TagPattern(TagName,PatternVariable),String(Interpolation(InterpolationStart,VariableName)))))))))))
+
+# Import with exposing
+
+import Leap exposing [is_leap_year]
+import pf.Stdout
+
+==>
+
+Program(ImportStatement(import,ModuleName,exposing,ExposingList(ExposedName)),ImportStatement(import,PackageName,ModuleName))
+
+# File import
+
+import "iliad.txt" as iliad : Str
+
+==>
+
+Program(ImportStatement(import,String,as,PatternVariable,TypeName))
+
+# App header
+
+app [main!] { pf: platform "https://example.com/basic-cli.tar.br" }
+
+==>
+
+Program(AppHeader(app,ExposingList(ExposedName),PackageList(Package(PackageName,platform,String))))
+
+# Expect block
+
+expect {
+	result = is_leap_year(2015)
+	result == Bool.False
+}
+
+==>
+
+Program(ExpectStatement(expect,Block(Assignment(AssignTarget(VariableName),CallExpression(VariableName,ArgList(Number))),BinaryExpression(VariableName,CompareOp,ScopedName(Qualifier,Tag)))))
+
+# Var and reassignment
+
+f = |n| {
+	var $total = 0
+	$total = $total + n
+	$total
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),Block(VarStatement(var,VariableDefinition,Number),Assignment(AssignTarget(MutableName),BinaryExpression(MutableName,ArithOp,VariableName)),MutableName))))
+
+# For and while loops
+
+f = |xs| {
+	for x in xs {
+		dbg x
+	}
+	while $n > 0 {
+		$n = $n - 1
+	}
+	return Ok({})
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),Block(ForStatement(for,PatternVariable,in,VariableName,Block(DbgExpression(dbg,VariableName))),WhileStatement(while,BinaryExpression(MutableName,CompareOp,Number),Block(Assignment(AssignTarget(MutableName),BinaryExpression(MutableName,ArithOp,Number)))),ReturnExpression(return,CallExpression(Tag,ArgList(Record)))))))
+
+# Destructuring assignment
+
+{ value: d1, state } = Random.step(s, gen)
+
+==>
+
+Program(Assignment(AssignTarget(Record(RecordField(FieldName,VariableName),VariableName)),CallExpression(ScopedName(Qualifier,VariableName),ArgList(VariableName,VariableName))))
+
+# Nominal type with tags
+
+Category := [Ones, Twos, FullHouse]
+
+==>
+
+Program(TypeDefinition(TypeDefName,TagUnionType(TagType(TagName),TagType(TagName),TagType(TagName))))
+
+# Type with parameters
+
+Outcome(state, value) : { state : state, result : Try(value, Str) }
+
+==>
+
+Program(TypeDefinition(TypeDefName,TypeParams(TypeVariable,TypeVariable),RecordType(FieldType(FieldName,TypeVariable),FieldType(FieldName,TypeApplication(TypeName,TypeArgs(TypeVariable,TypeName))))))
+
+# Optional record field
+
+Graph := { title ?: Str, nodes : List(Str) }.{
+	is_eq : _
+}
+
+==>
+
+Program(TypeDefinition(TypeDefName,RecordType(FieldType(FieldName,TypeName),FieldType(FieldName,TypeApplication(TypeName,TypeArgs(TypeName)))),MethodsBlock(TypeAnnotation(AnnotationName,Wildcard))))

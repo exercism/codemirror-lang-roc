@@ -1,0 +1,46 @@
+# Lambda parameters with records and tuples
+
+f = |acc, (mask, action), { counter }| acc
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable,TuplePattern(PatternVariable,PatternVariable),RecordPattern(FieldPattern(PatternVariable))),VariableName)))
+
+# Pattern with as
+
+create = |((a1, a2), (b1, b2)) as board| board
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(AsPattern(TuplePattern(TuplePattern(PatternVariable,PatternVariable),TuplePattern(PatternVariable,PatternVariable)),as,PatternVariable)),VariableName)))
+
+# List patterns with rest
+
+f = |xs| match xs {
+	[] => 0
+	[first, .. as rest] => first
+	[Ok(v), ..] => v
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),MatchExpression(match,VariableName,MatchBody(MatchArm(ListPattern,Number),MatchArm(ListPattern(PatternVariable,RestPattern(as,PatternVariable)),VariableName),MatchArm(ListPattern(TagPattern(TagName,PatternVariable),RestPattern),VariableName))))))
+
+# Nominal pattern
+
+start = |Stopwatch.(stopwatch), Factory.{ seed, names }| stopwatch
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(NominalPattern(TagName,PatternVariable),NominalPattern(TagName,FieldPattern(PatternVariable),FieldPattern(PatternVariable))),VariableName)))
+
+# String and char patterns
+
+f = |s| match s {
+	"J" | "Q" => 'x'
+	_ => '\''
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),MatchExpression(match,VariableName,MatchBody(MatchArm(String,String,Char),MatchArm(Wildcard,Char))))))

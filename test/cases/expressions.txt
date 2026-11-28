@@ -1,0 +1,138 @@
+# Method chain over lines
+
+x = text
+	.to_utf8()
+	.split_if(|c| c == ' ')
+	|> Str.from_utf8_lossy()
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),BinaryExpression(CallExpression(MemberExpression(CallExpression(MemberExpression(VariableName,PropertyName),ArgList),PropertyName),ArgList(Lambda(ParamList(PatternVariable),BinaryExpression(VariableName,CompareOp,Char)))),PipeOp,CallExpression(ScopedName(Qualifier,VariableName),ArgList))))
+
+# Call needs no space before its parenthesis
+
+f = g(1)
+h = (1, 2)
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),CallExpression(VariableName,ArgList(Number))),Assignment(AssignTarget(VariableName),ParenExpression(Number,Number)))
+
+# Minus after a space starts a negative number
+
+a = [-1, x - 1, x-1]
+b = { hour: -1, minute: n - 2 }
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),List(UnaryExpression(ArithOp,Number),BinaryExpression(VariableName,ArithOp,Number),BinaryExpression(VariableName,ArithOp,Number))),Assignment(AssignTarget(VariableName),Record(RecordField(FieldName,UnaryExpression(ArithOp,Number)),RecordField(FieldName,BinaryExpression(VariableName,ArithOp,Number)))))
+
+# If without braces
+
+f = |n| if n > 9 n - 9 else n
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),IfExpression(if,BinaryExpression(VariableName,CompareOp,Number),BinaryExpression(VariableName,ArithOp,Number),else,VariableName))))
+
+# If with braces and else if
+
+f = |n| {
+	if n < 0 {
+		Neg
+	} else if n == 0 {
+		Zero
+	} else {
+		Pos
+	}
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),Block(IfExpression(if,BinaryExpression(VariableName,CompareOp,Number),Block(Tag),else,IfExpression(if,BinaryExpression(VariableName,CompareOp,Number),Block(Tag),else,Block(Tag)))))))
+
+# If with no else returns early
+
+f = |x| {
+	if x.is_empty()
+		return Err(Empty)
+
+	Ok(x)
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(ParamList(PatternVariable),Block(IfExpression(if,CallExpression(MemberExpression(VariableName,PropertyName),ArgList),ReturnExpression(return,CallExpression(Tag,ArgList(Tag)))),CallExpression(Tag,ArgList(VariableName))))))
+
+# Try and default
+
+r = x.minus_try(1)?
+d = parse(s) ?? 0
+m = x.minus_try(o) ? |_| Bad(o)
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),TryExpression(CallExpression(MemberExpression(VariableName,PropertyName),ArgList(Number)))),Assignment(AssignTarget(VariableName),BinaryExpression(CallExpression(VariableName,ArgList(VariableName)),DefaultOp,Number)),Assignment(AssignTarget(VariableName),BinaryExpression(CallExpression(MemberExpression(VariableName,PropertyName),ArgList(VariableName)),Lambda(ParamList(Wildcard),CallExpression(Tag,ArgList(VariableName))))))
+
+# Match with guards and alternatives
+
+r = match n {
+	1 | 2 => "small"
+	s if s > 64 => "big"
+	_ => "other"
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),MatchExpression(match,VariableName,MatchBody(MatchArm(Number,Number,String),MatchArm(PatternVariable,Guard(if,BinaryExpression(VariableName,CompareOp,Number)),String),MatchArm(Wildcard,String)))))
+
+# Negative numbers in match arms
+
+r = match m {
+	-5 => 5
+	-4 => 6
+	_ => 10
+}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),MatchExpression(match,VariableName,MatchBody(MatchArm(NegativeNumber(ArithOp,Number),Number),MatchArm(NegativeNumber(ArithOp,Number),Number),MatchArm(Wildcard,Number)))))
+
+# Records and blocks
+
+a = { x }
+b = { x, y }
+c = { ..r, x: 1 }
+d = {}
+e = { y = 1
+	y }
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Record(VariableName)),Assignment(AssignTarget(VariableName),Record(VariableName,VariableName)),Assignment(AssignTarget(VariableName),Record(Spread(VariableName),RecordField(FieldName,Number))),Assignment(AssignTarget(VariableName),Record),Assignment(AssignTarget(VariableName),Block(Assignment(AssignTarget(VariableName),Number),VariableName)))
+
+# Nominal values
+
+c = Card.(0)
+q = Deque.{ front: [], back: [] }
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),NominalValue(Tag,Number)),Assignment(AssignTarget(VariableName),NominalRecord(Tag,RecordField(FieldName,List),RecordField(FieldName,List))))
+
+# Ranges and number suffixes
+
+r = (1..=64).iter()
+n = 0.U8
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),CallExpression(MemberExpression(ParenExpression(BinaryExpression(Number,RangeOp,Number)),PropertyName),ArgList)),Assignment(AssignTarget(VariableName),Number))
+
+# Zero-argument lambda
+
+empty = || {}
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),Lambda(Record)))

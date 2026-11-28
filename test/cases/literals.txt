@@ -1,0 +1,42 @@
+# Numbers
+
+n = [1, 3_999, 0x1F, 0b1010, 1.5, 1e3, 5.U8]
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),List(Number,Number,Number,Number,Number,Number,Number)))
+
+# Strings with escapes and interpolation
+
+s = "a\n\"b\" ${name.to_str()}!"
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),String(Escape,Escape,Escape,Interpolation(InterpolationStart,CallExpression(MemberExpression(VariableName,PropertyName),ArgList)))))
+
+# Multiline string
+
+verse =
+	\\${s} green bottles,
+	\\hanging on the wall.
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),MultilineString(MultilineStringLine,MultilineStringLine)))
+
+# Chars
+
+cs = ['a', '\n', '\u(1F600)']
+
+==>
+
+Program(Assignment(AssignTarget(VariableName),List(Char,Char,Char)))
+
+# Comments and doc comments
+
+## Returns the answer.
+answer = 42 # the answer
+
+==>
+
+Program(DocComment,Assignment(AssignTarget(VariableName),Number),LineComment)

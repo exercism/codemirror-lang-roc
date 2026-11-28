@@ -2,8 +2,11 @@
 
 ![NPM Version](https://img.shields.io/npm/v/@exercism/codemirror-lang-roc)
 
-This repo contains the grammar for the Roc language.
-The repo comes with a tiny grammar that shows some basic grammar that you can tweak for your purposes.
+This package gives the CodeMirror 6 editor a Lezer grammar for Roc, with highlighting, indentation, folding and autocompletion.
+Exercism uses it in the in-browser editor for the Roc track.
+
+It reads the Roc syntax of the current compiler, which the Exercism track uses: `|x|` lambdas, `match x { ... }`, `if a b else c`, method calls such as `list.map(f)`, type modules such as `Leap :: {}.{ ... }`, `var $x`, `for` and `while` loops, and `?` for errors.
+It doesn't read the older syntax with `\x ->` lambdas, `when ... is` and `module [...]` headers.
 
 ⚠️ To ensure that the package can be integrated on the Exercism website, don't change the packages' versions:
 
@@ -19,39 +22,47 @@ The repo comes with a tiny grammar that shows some basic grammar that you can tw
 - Yarn: `yarn add @exercism/codemirror-lang-roc`
 - Bun: `bun add @exercism/codemirror-lang-roc`
 
+## Usage
+
+```js
+import { EditorView, basicSetup } from "codemirror";
+import { roc } from "@exercism/codemirror-lang-roc";
+
+new EditorView({
+  extensions: [basicSetup, roc()],
+  parent: document.body,
+});
+```
+
+## What it does
+
+- It highlights keywords, strings, characters, numbers, comments, definitions, function and method calls, types, tags, record fields and operators.
+- It indents new lines inside `{ }`, `[ ]` and `( )`, and after a line that leaves an expression unfinished. It folds blocks, records, `match` bodies, type modules, lists and tag unions.
+- Its autocompletion offers:
+  - keywords, and snippets for a function with its annotation, a lambda, `match`, `if`, `for`, `while`, `var`, a type module, a nominal type, `expect` and an import.
+  - the builtin types and tags, such as `List`, `U64`, `Ok` and `True`.
+  - a builtin module's functions after its name and a dot, such as `List.map`, `Str.split_on` or `Dict.insert`. This covers `Str`, `List`, `Dict`, `Set`, `Try` (and `Result`), `Bool`, `Box`, `Iter`, `Stream`, `Hasher`, `Num` and each number type.
+  - the functions of a type defined in the file after its name, such as `Clock.create`.
+  - after a value and a dot, the record fields written in the file and then the builtin functions that can be called as methods. After a string or a list, it offers only that type's functions.
+  - the names declared in the file that are in scope at the cursor: functions and values, `var` variables, types and their tags, imported names, lambda parameters, and the names bound by `match`, `for` and destructuring.
+
+`src/builtins.ts` lists the builtin functions. They come from `src/build/roc/Builtin.roc` in the Roc compiler, and the comment at the top of the file names the commit.
+
+## How the grammar reads spaces
+
+Roc separates statements with new lines. Every statement ends at the point where its expression can't go on, so the grammar treats new lines as spaces.
+Spaces matter in a few places, and the external tokenizer in `src/tokens.ts` handles them:
+
+- `f(x)` calls `f`, and `f (x)` is `f` followed by `(x)`.
+- `a - 1` and `a-1` subtract, and `a -1` and `[-1]` start a negative number. This is how a `match` arm such as `-1 => 9` can follow another arm.
+- `x?` returns the error early, and `x ? |e| Other(e)` changes the error first.
+- A capitalised name followed by a dot and a name, as in `List.map`, is a module or type name.
+
+`{ x }` could be a block or a record. The parser tries both and keeps the record when both fit.
+
 ## Prerequisites
 
 - [Bun](https://bun.sh/)
-
-## Resources
-
-- [CodeMirror](https://codemirror.net/docs/)
-- [Lezer](https://lezer.codemirror.net/docs/guide/)
-  - [Writing a Grammar](https://lezer.codemirror.net/docs/guide/#writing-a-grammar)
-  - [Examples](https://lezer.codemirror.net/examples/)
-  - [Existing grammar files](https://github.com/search?q=org%3Alezer-parser+path%3A%2F.grammar%24%2F&type=code)
-
-## Structure
-
-The repo's source files are defined in [TypeScript](https://www.typescriptlang.org/).
-
-The repo is structured as follows:
-
-```text
-.
-├── src
-│   ├── index.ts (the main plugin)
-│   ├── syntax.grammar (the Lezer grammar)
-│   └── syntax.grammar.d.ts (the grammar typings)
-├── test
-│   ├── cases (test cases)
-│   │   └ *.txt (test case)
-│   └── grammar.test.ts (test file)
-├── index.html (dev server file)
-├── rollup.config.js (bundling config)
-├── tsconfig.json (typescript confif)
-└── vite.config.js (vite dev server config)
-```
 
 ## Setup
 
@@ -60,17 +71,23 @@ Run `bun install` to install all dependencies.
 ## Developing
 
 To help with development, run `bun run dev`.
-This will start a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
-The `#editor` element gets populated with some sample source code of your choosing and then it will get transformed by the grammar defined in `src/syntax.grammar`.
-Any changes to the grammar will auto-refresh the dev server's rendered contents.
+This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders `index.html` with some sample Roc code.
+
+The grammar is in `src/syntax.grammar`, the external tokenizer is in `src/tokens.ts`, and the completion is in `src/complete.ts` and `src/builtins.ts`.
 
 ## Testing
 
-The `test/cases` directory contains the tests files.
-Run `bun test` to run these tests.
+Run `bun run test`. It builds the package and then runs the tests in `test/`.
 
-Note: test (case) files should be relatively small and focus on a single aspect of a grammar.
+- `test/cases/*.txt` hold the grammar tests, in [Lezer's test format](https://lezer.codemirror.net/docs/guide/#running-the-grammar).
+- `test/completion.test.ts` checks what the completion offers at a given position.
+- `test/editor.test.ts` checks highlighting, indentation and folding.
+
+## Resources
+
+- [CodeMirror](https://codemirror.net/docs/)
+- [Lezer](https://lezer.codemirror.net/docs/guide/)
 
 ## Publishing
 
-Run `bun publish` to publish the plugin to NPM.
+Run `bun publish` to publish the package to NPM.

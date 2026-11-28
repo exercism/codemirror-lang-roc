@@ -1,0 +1,48 @@
+# Function annotation with several arguments
+
+recite : U64, U64 -> Try(Str, _)
+
+==>
+
+Program(TypeAnnotation(AnnotationName,FunctionType(TypeName,TypeName,TypeApplication(TypeName,TypeArgs(TypeName,Wildcard)))))
+
+# Effectful function type
+
+main! : List(Str) => Try({}, [Exit(I32)])
+
+==>
+
+Program(TypeAnnotation(AnnotationName,FunctionType(TypeApplication(TypeName,TypeArgs(TypeName)),TypeApplication(TypeName,TypeArgs(RecordType,TagUnionType(TagType(TagName,TypeArgs(TypeName))))))))
+
+# Function type in a record field
+
+Lens(whole, part) := { get : whole -> part, set : whole, part -> whole }
+
+==>
+
+Program(TypeDefinition(TypeDefName,TypeParams(TypeVariable,TypeVariable),RecordType(FieldType(FieldName,FunctionType(TypeVariable,TypeVariable)),FieldType(FieldName,FunctionType(TypeVariable,TypeVariable,TypeVariable)))))
+
+# Open tag union
+
+parse : Str -> Try(U8, [NotADigit, ..])
+
+==>
+
+Program(TypeAnnotation(AnnotationName,FunctionType(TypeName,TypeApplication(TypeName,TypeArgs(TypeName,TagUnionType(TagType(TagName),RestType))))))
+
+# Tuple types and qualified types
+
+Board : (Row, Row, Row)
+ability : Random.Generator(U8)
+
+==>
+
+Program(TypeDefinition(TypeDefName,TupleType(TypeName,TypeName,TypeName)),TypeAnnotation(AnnotationName,TypeApplication(ScopedType(Qualifier,TypeName),TypeArgs(TypeName))))
+
+# Where clause
+
+to_str : a -> Str where [a.to_str : a -> Str]
+
+==>
+
+Program(TypeAnnotation(AnnotationName,FunctionType(TypeVariable,TypeName),WhereClause(where,WhereItem(TypeVariable,AnnotationName,FunctionType(TypeVariable,TypeName)))))

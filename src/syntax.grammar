@@ -58,15 +58,15 @@ statement[@isGroup=Statement] {
 ImportStatement {
   kw<"import"> String kw<"as"> PatternVariable ":" type |
   kw<"import"> (PackageName ".")? (Qualifier ".")* ModuleName
-  (ckw<"exposing"> ExposingList)?
+  (kw<"exposing"> ExposingList)?
   (kw<"as"> ModuleName)?
 }
 
-AppHeader { ckw<"app"> ExposingList PackageList }
+AppHeader[@dynamicPrecedence=1] { ckw<"app"> ExposingList PackageList }
 
-ModuleHeader { ckw<"module"> ExposingList }
+ModuleHeader[@dynamicPrecedence=1] { ckw<"module"> ExposingList }
 
-PackageHeader { ckw<"package"> ExposingList PackageList }
+PackageHeader[@dynamicPrecedence=1] { ckw<"package"> ExposingList PackageList }
 
 ExposingList { "[" commaSep<ExposedName> "]" }
 
@@ -94,11 +94,13 @@ MethodsBlock { dotBrace statement* "}" }
 
 TypeAnnotation { AnnotationName ":" type WhereClause? }
 
-WhereClause { ckw<"where"> "[" (WhereItem (~typeComma "," WhereItem)* ","?)? "]" }
+WhereClause { kw<"where"> "[" (WhereItem (~typeComma "," WhereItem)* ","?)? "]" }
 
 WhereItem { TypeVariable "." (AnnotationName ":" type | TypeName TypeArgs?) }
 
-Assignment { expression !keyword "=" expression }
+// The target is read as an expression, because `{ x, y } = r` looks like a
+// record until the `=`.
+Assignment { AssignTarget { expression } !keyword "=" expression }
 
 VarStatement { kw<"var"> VariableDefinition { varIdent } "=" expression }
 
@@ -177,7 +179,7 @@ MemberExpression {
 // first.
 TryExpression { expression !try "?" }
 
-UnaryExpression { !prefix (unaryMinus | "!") expression }
+UnaryExpression { !prefix (ArithOp<unaryMinus> | LogicOp<"!">) expression }
 
 BinaryExpression {
   expression !times ArithOp<"*" | "/" | "//" | "%"> expression |
@@ -220,7 +222,7 @@ pattern {
   MutableName |
   wildcard |
   Number |
-  NegativeNumber { unaryMinus Number } |
+  NegativeNumber { ArithOp<unaryMinus> Number } |
   String |
   Char |
   TagPattern |
@@ -320,7 +322,7 @@ PropertyName { lowerIdent }
   String { stringStart (stringContent | Escape | Interpolation)* stringEnd }
 }
 
-Interpolation { interpolationStart expression "}" }
+Interpolation { InterpolationStart expression "}" }
 
 MultilineString { MultilineStringLine (!multiline MultilineStringLine)* }
 
@@ -337,14 +339,15 @@ RangeOp<x> { x }
 CompareOp<x> { x }
 PipeOp<x> { x }
 DefaultOp<x> { x }
+LogicOp<x> { x }
 
 binaryMinus[@name=ArithOp] { minus }
 
-@external tokens tokens from "./tokens" { callParen, unaryMinus, minus, Qualifier, spacedQuestion }
+@external tokens tokens from "./tokens" { callParen[@name="("], unaryMinus, minus, Qualifier, spacedQuestion[@name="?"] }
 
 @local tokens {
   stringEnd { '"' }
-  interpolationStart { "${" }
+  InterpolationStart { "${" }
   Escape { "\\" ("u(" $[0-9a-fA-F]+ ")" | _) }
   @else stringContent
 }
@@ -382,9 +385,9 @@ binaryMinus[@name=ArithOp] { minus }
 
   Char { "'" (![\\'\n] | "\\" ("u(" $[0-9a-fA-F]+ ")" | _)) "'" }
 
-  dotBrace { ".{" }
+  dotBrace[@name=".{"] { ".{" }
 
-  dotParen { ".(" }
+  dotParen[@name=".("] { ".(" }
 
   "(" ")" "[" "]" "{" "}" "," "." ".." "..=" "..<" ".?"
   ":" "::" ":=" "=" "->" "=>" "|" "||" "|>" "?" "??" "!"
