@@ -1,30 +1,396 @@
-@top Program { expression* }
+// A Lezer grammar for Roc, as written for the compiler that the Exercism track
+// uses: `|x|` lambdas, `match x { ... }`, `if a b else c`, method calls with
+// `.`, type modules such as `Leap :: {}.{ ... }`, `var $x` and `?` for errors.
+//
+// Roc separates statements with new lines, but every statement ends where its
+// expression can't go on, so the grammar can treat new lines as spaces. Spaces
+// matter in two places, and `src/tokens.ts` handles both: `f(x)` is a call and
+// `f (x)` isn't, and `a -1` starts a negative number where `a - 1` subtracts.
 
-@skip { LineComment | whitespace }
-
-expression {
-  literal
+@precedence {
+  multiline,
+  member,
+  call,
+  try,
+  prefix,
+  times @left,
+  plus @left,
+  range @left,
+  compare @left,
+  and @left,
+  or @left,
+  pipe @left,
+  default @left,
+  handler @left,
+  else @right,
+  lambda @right,
+  keyword @right,
+  as @left,
+  typeArrow @right
 }
 
-literal {
-  BooleanLiteral |
-  IntegerLiteral |  
-  FloatingPointLiteral
+@top Program { topStatement* }
+
+@skip { whitespace | LineComment | DocComment }
+
+topStatement[@isGroup=Statement] {
+  ImportStatement |
+  AppHeader |
+  ModuleHeader |
+  PackageHeader |
+  statement
+}
+
+statement[@isGroup=Statement] {
+  TypeDefinition |
+  TypeAnnotation |
+  Assignment |
+  VarStatement |
+  ExpectStatement |
+  BreakStatement { kw<"break"> } |
+  ContinueStatement { kw<"continue"> } |
+  expression
+}
+
+// ── Headers and imports ───────────────────────────────────────────────────────
+
+// `import "words.txt" as words : Str` reads a file into the module.
+ImportStatement {
+  kw<"import"> String kw<"as"> PatternVariable ":" type |
+  kw<"import"> (PackageName ".")? (Qualifier ".")* ModuleName
+  (ckw<"exposing"> ExposingList)?
+  (kw<"as"> ModuleName)?
+}
+
+AppHeader { ckw<"app"> ExposingList PackageList }
+
+ModuleHeader { ckw<"module"> ExposingList }
+
+PackageHeader { ckw<"package"> ExposingList PackageList }
+
+ExposingList { "[" commaSep<ExposedName> "]" }
+
+ExposedName { lowerIdent | upperIdent | Qualifier "." upperIdent }
+
+PackageList { "{" commaSep<Package> "}" }
+
+Package { PackageName ":" ckw<"platform">? String }
+
+PackageName { lowerIdent }
+
+ModuleName { upperIdent }
+
+// ── Statements ────────────────────────────────────────────────────────────────
+
+// A type module, such as `Clock :: { hour : U8 }.{ ... }`, holds the type's
+// own functions in the `.{ }` block after the type.
+TypeDefinition {
+  TypeDefName TypeParams? (":" | "::" | ":=") type MethodsBlock?
+}
+
+TypeParams { callParen commaSep<TypeVariable> ")" }
+
+MethodsBlock { dotBrace statement* "}" }
+
+TypeAnnotation { AnnotationName ":" type WhereClause? }
+
+WhereClause { ckw<"where"> "[" (WhereItem (~typeComma "," WhereItem)* ","?)? "]" }
+
+WhereItem { TypeVariable "." (AnnotationName ":" type | TypeName TypeArgs?) }
+
+Assignment { expression !keyword "=" expression }
+
+VarStatement { kw<"var"> VariableDefinition { varIdent } "=" expression }
+
+ExpectStatement { kw<"expect"> expression }
+
+ForStatement { (kw<"for"> | kw<"for!">) pattern kw<"in"> expression Block }
+
+WhileStatement { kw<"while"> expression Block }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
+
+expression[@isGroup=Expression] {
+  VariableName ~brace |
+  MutableName |
+  Tag |
+  ScopedName |
+  Number |
+  String |
+  MultilineString |
+  Char |
+  wildcard |
+  List |
+  ParenExpression |
+  Record |
+  Block |
+  NominalRecord |
+  NominalValue |
+  CallExpression |
+  MemberExpression |
+  TryExpression |
+  UnaryExpression |
+  BinaryExpression |
+  Lambda |
+  IfExpression |
+  MatchExpression |
+  ReturnExpression |
+  CrashExpression |
+  DbgExpression |
+  ForStatement |
+  WhileStatement
+}
+
+ScopedName { (Qualifier !member ".")+ (VariableName | Tag) }
+
+List { "[" commaSep<expression> "]" }
+
+ParenExpression { "(" commaSep<expression> ")" }
+
+// `{ x }` could be a block or a record, so both are tried. A record has a
+// field with `:`, a spread with `..`, or a comma.
+Record[@dynamicPrecedence=1] { "{" commaSep<recordItem> "}" }
+
+recordItem { RecordField | VariableName ~brace | Spread }
+
+RecordField { FieldName ":" expression }
+
+// `{ after, .. } = record` takes some of the fields and leaves the rest.
+Spread { ".." expression? }
+
+Block { "{" statement+ "}" }
+
+// `Card.(0)` and `Clock.{ hour: 1 }` give a value of a nominal type.
+NominalRecord { (Tag | ScopedName) dotBrace commaSep<recordItem> "}" }
+
+NominalValue { (Tag | ScopedName) dotParen commaSep<expression> ")" }
+
+CallExpression { expression !call ArgList }
+
+ArgList { callParen commaSep<expression> ")" }
+
+MemberExpression {
+  expression !member ("." | ".?") (PropertyName | TagName { upperIdent } | Number)
+}
+
+// `x?` returns early with the error, and `x ? |e| Other(e)` changes the error
+// first.
+TryExpression { expression !try "?" }
+
+UnaryExpression { !prefix (unaryMinus | "!") expression }
+
+BinaryExpression {
+  expression !times ArithOp<"*" | "/" | "//" | "%"> expression |
+  expression !plus (ArithOp<"+"> | binaryMinus) expression |
+  expression !range RangeOp<".." | "..=" | "..<"> expression |
+  expression !compare CompareOp<"==" | "!=" | "<" | ">" | "<=" | ">="> expression |
+  expression !and kw<"and"> expression |
+  expression !or kw<"or"> expression |
+  expression !pipe PipeOp<"|>"> expression |
+  expression !default DefaultOp<"??"> expression |
+  expression !handler spacedQuestion expression
+}
+
+Lambda { (ParamList | "||") !lambda expression }
+
+ParamList { "|" commaSep<pattern> "|" }
+
+IfExpression {
+  kw<"if"> expression expression (!else kw<"else"> expression)?
+}
+
+MatchExpression { kw<"match"> expression MatchBody }
+
+MatchBody { "{" (MatchArm ","?)* "}" }
+
+MatchArm { pattern ("|" pattern)* Guard? "=>" expression }
+
+Guard { kw<"if"> expression }
+
+ReturnExpression { kw<"return"> !keyword expression }
+
+CrashExpression { kw<"crash"> !keyword expression }
+
+DbgExpression { kw<"dbg"> !keyword expression }
+
+// ── Patterns ──────────────────────────────────────────────────────────────────
+
+pattern {
+  PatternVariable |
+  MutableName |
+  wildcard |
+  Number |
+  NegativeNumber { unaryMinus Number } |
+  String |
+  Char |
+  TagPattern |
+  NominalPattern {
+    (Qualifier ".")* TagName { upperIdent }
+    (dotParen commaSep<pattern> ")" | dotBrace commaSep<FieldPattern | RestPattern> "}")
+  } |
+  RecordPattern |
+  TuplePattern |
+  ListPattern |
+  AsPattern
+}
+
+PatternVariable { lowerIdent }
+
+TagPattern { (Qualifier ".")* TagName { upperIdent } (callParen commaSep<pattern> ")")? }
+
+RecordPattern { "{" commaSep<FieldPattern | RestPattern> "}" }
+
+FieldPattern { (FieldName ":" pattern) | PatternVariable }
+
+TuplePattern { "(" commaSep<pattern> ")" }
+
+ListPattern { "[" commaSep<pattern | RestPattern> "]" }
+
+RestPattern { ".." (kw<"as"> PatternVariable)? }
+
+AsPattern { pattern !as kw<"as"> PatternVariable }
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+// `Str, U64 -> Bool` is a function of two arguments. Inside brackets a comma
+// separates items, so a function there takes one argument or sits in its own
+// parentheses.
+type { typeAtom ~typeComma | FunctionType }
+
+FunctionType { typeAtom ~typeComma ("," typeAtom)* !typeArrow typeArrow type }
+
+innerType { typeAtom | InnerFunctionType { typeAtom !typeArrow typeArrow innerType } }
+
+typeArrow { "->" | "=>" }
+
+typeAtom {
+  TypeName |
+  ScopedType |
+  TypeApplication |
+  TypeVariable |
+  wildcard |
+  "*" |
+  RecordType |
+  TagUnionType |
+  TupleType
+}
+
+TypeApplication { (TypeName | ScopedType) TypeArgs }
+
+TypeArgs { callParen commaSep<innerType> ")" }
+
+ScopedType { (Qualifier ".")+ TypeName }
+
+RecordType { "{" (fieldTypeItem (~typeComma "," fieldTypeItem)* ","?)? "}" }
+
+fieldTypeItem { FieldType | RestType }
+
+// `name ?: Str` marks a field that a caller may leave out.
+FieldType { FieldName ("?" ":"? | ":") type (DefaultOp<"??"> expression)? }
+
+RestType { ".." TypeVariable? }
+
+TagUnionType { "[" commaSep<TagType | RestType> "]" }
+
+TagType { TagName { upperIdent } TypeArgs? }
+
+TupleType { "(" commaSep<innerType> ")" }
+
+// ── Names and literals ────────────────────────────────────────────────────────
+
+VariableName { lowerIdent }
+
+MutableName { varIdent }
+
+Tag { upperIdent ~upper }
+
+TypeDefName { upperIdent ~upper }
+
+TypeName { upperIdent }
+
+TypeVariable { lowerIdent }
+
+AnnotationName { lowerIdent ~field }
+
+FieldName { lowerIdent ~field }
+
+PropertyName { lowerIdent }
+
+@skip {} {
+  String { stringStart (stringContent | Escape | Interpolation)* stringEnd }
+}
+
+Interpolation { interpolationStart expression "}" }
+
+MultilineString { MultilineStringLine (!multiline MultilineStringLine)* }
+
+commaSep<x> { (x ("," x)* ","?)? }
+
+wildcard { @specialize[@name=Wildcard]<lowerIdent, "_"> }
+
+kw<term> { @specialize[@name={term}]<lowerIdent, term> }
+
+ckw<term> { @extend[@name={term}]<lowerIdent, term> }
+
+ArithOp<x> { x }
+RangeOp<x> { x }
+CompareOp<x> { x }
+PipeOp<x> { x }
+DefaultOp<x> { x }
+
+binaryMinus[@name=ArithOp] { minus }
+
+@external tokens tokens from "./tokens" { callParen, unaryMinus, minus, Qualifier, spacedQuestion }
+
+@local tokens {
+  stringEnd { '"' }
+  interpolationStart { "${" }
+  Escape { "\\" ("u(" $[0-9a-fA-F]+ ")" | _) }
+  @else stringContent
 }
 
 @tokens {
-  whitespace { @whitespace+ }  
-  digit { @digit }
+  whitespace { @whitespace+ }
 
-  IntegerLiteral { digit+ }
+  LineComment { "#" ![\n]* }
 
-  FloatingPointLiteral { digit+ "." digit+ }
+  DocComment { "##" ![\n]* }
 
-  BooleanLiteral { "true" | "false" }
+  @precedence { DocComment, LineComment }
 
-  @precedence { FloatingPointLiteral, IntegerLiteral }
+  identChar { @asciiLetter | @digit | "_" }
 
-  LineComment { "//" ![\n]* }
+  lowerIdent { ($[a-z] | "_") identChar* "!"? }
+
+  upperIdent { $[A-Z] identChar* }
+
+  varIdent { "$" ($[a-z] | "_") identChar* "!"? }
+
+  digits { @digit (@digit | "_")* }
+
+  exponent { $[eE] $[+\-]? digits }
+
+  Number {
+    "0b" $[01_]+ |
+    "0o" $[0-7_]+ |
+    (digits ("." digits)? exponent? | "0x" $[0-9a-fA-F_]+) ("." $[A-Z] identChar*)?
+  }
+
+  stringStart { '"' }
+
+  MultilineStringLine { "\\\\" ![\n]* }
+
+  Char { "'" (![\\'\n] | "\\" ("u(" $[0-9a-fA-F]+ ")" | _)) "'" }
+
+  dotBrace { ".{" }
+
+  dotParen { ".(" }
+
+  "(" ")" "[" "]" "{" "}" "," "." ".." "..=" "..<" ".?"
+  ":" "::" ":=" "=" "->" "=>" "|" "||" "|>" "?" "??" "!"
+  "+" "*" "/" "//" "%" "==" "!=" "<" ">" "<=" ">="
+
+  @precedence { "|>", "||", "|" }
 }
 
 @detectDelim
