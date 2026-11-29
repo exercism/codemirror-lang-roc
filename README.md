@@ -5,10 +5,10 @@
 This package gives the CodeMirror 6 editor a Lezer grammar for Roc, with highlighting, indentation, folding and autocompletion.
 Exercism uses it in the in-browser editor for the Roc track.
 
-It reads the Roc syntax of the current compiler, which the Exercism track uses: `|x|` lambdas, `match x { ... }`, `if a b else c`, method calls such as `list.map(f)`, type modules such as `Leap :: {}.{ ... }`, `var $x`, `for` and `while` loops, and `?` for errors.
+It reads the syntax of the current Roc compiler, which is the one the Exercism track uses. This includes `|x|` lambdas, `match x { ... }`, `if a b else c`, method calls such as `list.map(f)`, type modules such as `Leap :: {}.{ ... }`, `var $x`, `for` and `while` loops, and `?` for errors.
 It doesn't read the older syntax with `\x ->` lambdas, `when ... is` and `module [...]` headers.
 
-⚠️ To ensure that the package can be integrated on the Exercism website, don't change the packages' versions:
+⚠️ To keep the package working on the Exercism website, don't change the versions of these packages:
 
 ```json
 "@codemirror/language": "^6.10.1",
@@ -50,11 +50,11 @@ new EditorView({
 
 ## How the grammar reads spaces
 
-Roc separates statements with new lines. Every statement ends at the point where its expression can't go on, so the grammar treats new lines as spaces.
+Roc ends a statement at the point where its expression can't go on, so the grammar treats new lines as spaces.
 Spaces matter in a few places, and the external tokenizer in `src/tokens.ts` handles them:
 
 - `f(x)` calls `f`, and `f (x)` is `f` followed by `(x)`.
-- `a - 1` and `a-1` subtract, and `a -1` and `[-1]` start a negative number. This is how a `match` arm such as `-1 => 9` can follow another arm.
+- `a - 1` and `a-1` subtract, and `a -1` and `[-1]` start a negative number. This lets a `match` arm such as `-1 => 9` follow another arm.
 - `x?` returns the error early, and `x ? |e| Other(e)` changes the error first.
 - A capitalised name followed by a dot and a name, as in `List.map`, is a module or type name.
 
