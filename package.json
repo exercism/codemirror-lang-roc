@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-roc",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Roc language support for CodeMirror",
   "scripts": {
     "prepare": "bun --bun rollup -c",
@@ -38,5 +38,16 @@
     "unplugin-lezer": "^1.0.1",
     "vite": "^5.4.11"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/exercism/codemirror-lang-roc.git"
+  },
+  "homepage": "https://github.com/exercism/codemirror-lang-roc#readme",
+  "bugs": {
+    "url": "https://github.com/exercism/codemirror-lang-roc/issues"
+  },
+  "files": [
+    "dist"
+  ]
 }

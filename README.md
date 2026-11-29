@@ -75,6 +75,11 @@ This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:
 
 The grammar is in `src/syntax.grammar`, the external tokenizer is in `src/tokens.ts`, and the completion is in `src/complete.ts` and `src/builtins.ts`.
 
+## Building
+
+Run `bun run prepare` to build the package into `dist/`.
+It runs Rollup under Bun's runtime, because one of the Rollup plugins doesn't load in recent versions of Node.
+
 ## Testing
 
 Run `bun run test`. It builds the package and then runs the tests in `test/`.
@@ -90,4 +95,5 @@ Run `bun run test`. It builds the package and then runs the tests in `test/`.
 
 ## Publishing
 
-Run `bun publish` to publish the package to NPM.
+To publish a new version, set `version` in `package.json`, commit it, and push a tag of `v` followed by that version (for example `v1.0.0`).
+The publish workflow then builds and tests the package and publishes it to npm.
